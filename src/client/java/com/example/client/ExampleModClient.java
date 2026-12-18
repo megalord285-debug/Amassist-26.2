@@ -104,4 +104,48 @@ public class ExampleModClient implements ClientModInitializer {
             LivingEntity living = (LivingEntity) e;
             if (!living.isAlive() || living.isSpectator() || living.isInvisible()) continue;
             if (e instanceof ArmorStand) continue;
-            if (e instanceof Player && !TARGE
+            if (e instanceof Player && !TARGET_PLAYERS) continue;
+            if (!(e instanceof Player) && !TARGET_MOBS) continue;
+
+            AABB box = e.getBoundingBox();
+            if (distanceToBox(box, eyes) > RANGE) continue;
+            if (!self.hasLineOfSight(e)) continue;
+
+            float angle = angleToLook(self, eyes, box.getCenter());
+            if (angle > FOV / 2f) continue; // only what is in front of you
+            if (angle < bestAngle) {
+                bestAngle = angle;
+                best = living;
+            }
+        }
+        return best;
+    }
+
+    private static float angleToLook(Player self, Vec3 eyes, Vec3 point) {
+        Vec3 dir = point.subtract(eyes);
+        if (dir.lengthSqr() < 1.0E-6) return 0f;
+        dir = dir.normalize();
+        double dot = Mth.clamp(self.getLookAngle().dot(dir), -1.0, 1.0);
+        return (float) Math.toDegrees(Math.acos(dot));
+    }
+
+    private static double distanceToBox(AABB box, Vec3 p) {
+        double x = Mth.clamp(p.x, box.minX, box.maxX);
+        double y = Mth.clamp(p.y, box.minY, box.maxY);
+        double z = Mth.clamp(p.z, box.minZ, box.maxZ);
+        double dx = p.x - x;
+        double dy = p.y - y;
+        double dz = p.z - z;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    private static float[] rotationTo(Vec3 from, Vec3 to) {
+        double dx = to.x - from.x;
+        double dy = to.y - from.y;
+        double dz = to.z - from.z;
+        double horiz = Math.sqrt(dx * dx + dz * dz);
+        float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, horiz));
+        return new float[]{yaw, pitch};
+    }
+}
